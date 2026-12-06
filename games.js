@@ -120,10 +120,12 @@ function begin() {
 function renderRoute() {
   cancelAnimationFrame(frame);
   stopSound();
-  const match = /^#world-(10|[1-9])$/.exec(location.hash);
-  el('home').hidden = Boolean(match);
-  el('play').hidden = !match;
-  if (!match) {
+  const match = /^#world-([1-9]\d*)$/.exec(location.hash);
+  const requested = match ? Number(match[1]) - 1 : -1;
+  const catalog = location.hash === '#catalog';
+  el('home').hidden = !catalog;
+  el('play').hidden = catalog;
+  if (catalog) {
     if (fromGame) {
       const tile = document.querySelectorAll('.tile')[active];
       tile.focus({preventScroll:true});
@@ -132,7 +134,9 @@ function renderRoute() {
     }
     return;
   }
-  active = Number(match[1])-1;
+  active = requested >= 0 && requested < copy.worlds.length
+    ? requested
+    : Math.floor(Math.random() * copy.worlds.length);
   index = 0;
   fromGame = true;
   const world = copy.worlds[active];
@@ -160,7 +164,7 @@ copy.worlds.forEach((world,i) => {
   el('grid').append(button);
 });
 drawWorld(el('cover'), 0, rounds[0], null, true);
-el('start').onclick = () => { location.hash = 'world-1'; };
+el('start').onclick = () => { location.hash = ''; };
 el('back').onclick = () => { location.hash = 'catalog'; };
 window.addEventListener('hashchange',renderRoute);
 renderRoute();
