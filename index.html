@@ -32,8 +32,17 @@
       <section id="lesson" hidden>
         <h2 data-text="stepTitle"></h2><p data-text="stepsIntro"></p>
         <canvas id="walk" width="960" height="465" role="img"></canvas>
-        <p id="count"></p><p id="quality"></p>
+        <p id="count"></p>
         <button class="listen" id="stepSound" data-text="stepListen"></button>
+        <p id="quality"></p>
+        <section id="sixths" hidden>
+          <h3 data-keyboard="title"></h3><p data-keyboard="how"></p>
+          <div class="piano-choices"><button data-width="8" data-keyboard="minor"></button><button data-width="9" data-keyboard="major"></button></div>
+          <div class="piano" aria-hidden="true"></div>
+          <p class="piano-span" aria-live="polite"></p>
+          <button class="piano-listen" data-keyboard="listen"></button>
+          <button class="piano-walk" data-keyboard="walk"></button>
+        </section>
       </section>
     </article>
   </div>

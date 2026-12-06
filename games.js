@@ -1,11 +1,13 @@
 ﻿import { copy, language, message } from './i18n.js';
 import { invertedSteps, pitch, rounds } from './music.js';
 import { drawWorld, palettes } from './art.js';
+import { compareSixths } from './keyboard.js';
 import { drawWalk, noteName } from './staff.js';
 
 const el = id => document.getElementById(id);
 document.documentElement.lang = language;
 document.title = copy.title;
+for (const element of document.querySelectorAll('[data-keyboard]')) element.textContent = copy.keyboard[element.dataset.keyboard];
 for (const element of document.querySelectorAll('[data-text]')) element.textContent = copy[element.dataset.text];
 for (const element of document.querySelectorAll('[data-label]')) element.setAttribute('aria-label', copy[element.dataset.label]);
 
@@ -19,7 +21,11 @@ function stopSound() {
   voices = [];
 }
 
-async function sound(steps) {
+function sound(steps) {
+  return soundMidi(steps.map(step => pitch(step).midi));
+}
+
+async function soundMidi(notes) {
   stopSound();
   const request = playback;
   const Audio = window.AudioContext || window.webkitAudioContext;
@@ -30,12 +36,12 @@ async function sound(steps) {
   }
   if (request !== playback) return;
   const startTime = context.currentTime + .04;
-  steps.forEach((step, i) => {
+  notes.forEach((midi, i) => {
     const start = startTime + i * .46;
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     oscillator.type = 'triangle';
-    oscillator.frequency.value = 440 * 2 ** ((pitch(step).midi - 69) / 12);
+    oscillator.frequency.value = 440 * 2 ** ((midi - 69) / 12);
     gain.gain.setValueAtTime(.0001, start);
     gain.gain.exponentialRampToValueAtTime(.19, start + .02);
     gain.gain.exponentialRampToValueAtTime(.0001, start + .4);
@@ -61,8 +67,9 @@ function explain(round) {
   drawWalk(el('walk'), steps);
   el('walk').setAttribute('aria-label', message('stepsAlt', {sequence: steps.map(noteName).join(', ')}));
   el('stepSound').onclick = () => sound(steps);
+  compareSixths(el('sixths'), round, soundMidi, stopSound);
   el('lesson').hidden = false;
-  el('lesson').scrollIntoView({block:'nearest'});
+  el('lesson').scrollIntoView({block:'start'});
 }
 
 function ask(round, names) {

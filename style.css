@@ -7,3 +7,13 @@
 #walk{display:block;width:100%;height:auto;margin:12px auto 0;border-radius:8px}
 #lesson button{margin-top:12px;background:#e0e8df;color:#213a32}
 @media(max-width:540px){.picture canvas{max-height:none}#play article{padding:15px}.hero h1{max-width:10ch}}
+#sixths{margin-top:18px;padding-top:16px;border-top:1px solid #b0bdb3}
+#sixths h3{font-size:1.15rem}.piano-choices{display:flex;gap:6px;flex-wrap:wrap}
+#sixths button{font-size:1rem;padding:9px 11px}
+#sixths [aria-pressed=true]{background:#225549;color:white}
+.piano{position:relative;height:117px;margin-top:15px;overflow:hidden;border:1px solid #344545;border-radius:5px;background:white}
+.piano-key{position:absolute;top:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;font-weight:700}
+.piano-key.white{width:calc(100% / 7);height:100%;border-right:1px solid #566460;color:#243d37}
+.piano-key.black{width:calc(100% * .62 / 7);height:62%;z-index:1;background:#22312f;color:white;border-radius:0 0 4px 4px}
+.piano-key.white.counted{background:#dbede3}.piano-key.black.counted{background:#36574d}
+.piano .end{background:#9c3920!important;color:white}.piano-span{font-weight:700}
