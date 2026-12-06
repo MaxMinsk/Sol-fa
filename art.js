@@ -1,18 +1,17 @@
-﻿'use strict';
-const palettes=[
+﻿import {drawScore} from './staff.js';
+export const palettes=[
  ['#c6dfd3','#2c6657','#efab4e','#184337'],['#f5debf','#58865a','#c9583e','#284f39'],
  ['#232e59','#858bd2','#efbd66','#464273'],['#c0dce2','#357186','#d67043','#284b59'],
  ['#fcdeb8','#586e9e','#d35c50','#373f62'],['#f1c7b9','#a4434c','#f6ca77','#553b47'],
  ['#cce6ed','#3c8b9f','#e4ac59','#1a556b'],['#cabfe8','#63558e','#f4ad5c','#36374d'],
  ['#e4dbb4','#968354','#cb7653','#51493a'],['#eed7db','#a76e86','#e5ad5f','#584353']
 ];
-function drawWorld(canvas,id,shift=0,round={gap:4,low:'до',high:'ми'}){
+export function drawWorld(canvas,id,round,progress=null,compact=false){
  const g=canvas.getContext('2d'),[sky,mid,gold,dark]=palettes[id];
  g.setTransform(canvas.width/600,0,0,canvas.height/340,0,0);
  function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h)}
  function ellipse(x,y,rx,ry,c){g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill()}
  function path(pts,c,width=0){g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));if(width){g.strokeStyle=c;g.lineWidth=width;g.stroke()}else{g.closePath();g.fillStyle=c;g.fill()}}
- function text(s,x,y,c,size){g.font='bold '+size+'px system-ui';g.fillStyle=c;g.textAlign='center';g.fillText(s,x,y)}
  function pine(x,y,s){rect(x-3,y-13,6,20,dark);path([[x-s,y-10],[x,y-90*s/40],[x+s,y-10]],mid)}
  rect(0,0,600,340,sky);
  if(id===0){
@@ -58,12 +57,5 @@ function drawWorld(canvas,id,shift=0,round={gap:4,low:'до',high:'ми'}){
   for(let i=0;i<3;i++){rect(90,79+i*14,84-i*13,3,'#d7bfa8');rect(436,80+i*14,62-i*9,3,'#d7bfa8')}
   path([[460,38],[476,38],[475,90],[468,84],[460,92]],mid);
  }
- const xs=id===0?[204,396]:[200,389],ys=[237-144*shift,237-12*round.gap];
- xs.forEach((x,i)=>{const y=ys[i],color=i?'#253a4a':'#a84732';
-  if(id===0){rect(x-34,y-42,68,66,dark);rect(x-28,y-36,56,53,i?'#9fbfaf':gold)}
-  else if(id===2){g.strokeStyle='#ddd2ef';g.lineWidth=2;g.beginPath();g.ellipse(x,y,56,29,-.3,0,7);g.stroke()}
-  else if(id===1){rect(x-3,y,6,307-y,mid);ellipse(x+12,y+36,16,7,mid)}
-  else if(id===3){rect(x-34,y+12,68,15,gold);ellipse(x-20,y+29,8,8,dark);ellipse(x+20,y+29,8,8,dark)}
-  ellipse(x,y,27,24,color);text(i?round.high:round.low,x,y+7,'#fff',20);
- });
+ drawScore(g,round,progress,compact);
 }

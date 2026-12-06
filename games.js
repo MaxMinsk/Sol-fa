@@ -1,51 +1,166 @@
-﻿'use strict';
-const worlds=[
- ['Нотный лифт','Две кабины на разных этажах.','Подними нижнюю кабину на октаву. Вторая останется на своём этаже.','Гамма — проехать по всем ступеням подряд. Трезвучие — расставить три кабины на нужных этажах.'],
- ['Поющий сад','Ноты растут на стеблях.','Вырастет только стебель нижней ноты. Посмотри, какая нота окажется выше.','Мелодия — вырастить по слуху ряд цветов разной высоты. Ритм — полить их в заданном пульсе.'],
- ['Орбиты','Две ноты в звёздном небе.','Отправь нижнюю ноту на октаву выше и послушай новую пару.','Слух — найти планету, которая звучит выше. Лад — услышать незаконченный оборот и выбрать тонику для посадки.'],
- ['Горная железная дорога','Вагончики едут на разной высоте.','Переведи нижний вагон на верхний путь. Как теперь звучит пара?','Ритм — собрать такт из вагонов разной длины. Размер — выбрать состав на две, три или четыре доли.'],
- ['Звуковая мозаика','Цветные детали на бумаге в клетку.','Переставь плитку нижнего звука на октаву вверх.','Длительности — закрыть такт подходящими плитками. Аккорды — сложить трезвучие из двух терций.'],
- ['Кукольный театр','Ноты-солисты на сцене.','Нижний голос споёт октавой выше. Послушай, кому теперь досталась нижняя партия.','Мелодия — повторить реплику персонажа на клавишах. Штрихи — узнать, какую реплику герой спел легато, а какую стаккато.'],
- ['Музыкальный маяк','Огни подают сигналы с моря.','Подними нижний сигнал на октаву и прослушай ответ маяка.','Ритм — отстучать световой сигнал. Слух — услышать две ноты в тумане и выбрать направление мелодии.'],
- ['Карманная студия','Мини-синтезатор с пэдами.','Переключи октаву у первого звука. Сравни две записи.','Ритм — набить рисунок на одном пэде. Диктант — подобрать короткий мотив на нескольких клавишах.'],
- ['Нотный детектив','Звуковые улики на пробковой доске.','Проследи за нижней нотой. Куда она переместилась и какой интервал получился?','Слух — найти изменённую ноту во второй мелодии. Нотная грамота — выбрать запись, которая совпадает с уликой на слух.'],
- ['Книжка с секретом','Ноты на развороте сказки.','Представь язычок книжки, который поднимает одну ноту. Вторая останется на странице.','Фразы — дослушать музыкальное предложение и выбрать окончание. Динамика — озвучить сцену тише или громче по знаку в нотах.']
-];
-const rounds=[
- {low:'до',high:'ми',midi:60,gap:4,first:'большая терция',answer:'Малая секста',choices:['Большая секста','Малая секста','Чистая квинта'],hint:'Терция обращается в сексту, большая — в малую.'},
- {low:'ре',high:'соль',midi:62,gap:5,first:'чистая кварта',answer:'Чистая квинта',choices:['Чистая квинта','Малая секста','Чистая кварта'],hint:'4 + 5 = 9. Чистый интервал остаётся чистым.'},
- {low:'ми',high:'соль',midi:64,gap:3,first:'малая терция',answer:'Большая секста',choices:['Малая секста','Большая терция','Большая секста'],hint:'3 + 6 = 9. Малая терция становится большой секстой.'}
-];
-const el=id=>document.getElementById(id);
-let active=0,index=0,phase='before',frame=0,restoreFocus=false,ctx=null,voices=[];
-function stopSound(){for(const v of voices){try{v.stop()}catch{}}voices=[]}
-function sound(notes){
- stopSound();
- const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
- ctx=ctx||new Audio();if(ctx.state!=='running')ctx.resume().catch(()=>{});
- notes.forEach((n,i)=>{const start=ctx.currentTime+.045+i*.43;
- const osc=ctx.createOscillator(),vol=ctx.createGain();osc.type='triangle';osc.frequency.value=440*2**((n-69)/12);
- vol.gain.setValueAtTime(.0001,start);vol.gain.exponentialRampToValueAtTime(.19,start+.02);vol.gain.exponentialRampToValueAtTime(.0001,start+.38);
- osc.connect(vol);vol.connect(ctx.destination);osc.start(start);osc.stop(start+.40);voices.push(osc);});
+﻿import { copy, language, message } from './i18n.js';
+import { invertedSteps, pitch, rounds } from './music.js';
+import { drawWorld, palettes } from './art.js';
+import { drawWalk, noteName } from './staff.js';
+
+const el = id => document.getElementById(id);
+document.documentElement.lang = language;
+document.title = copy.title;
+for (const element of document.querySelectorAll('[data-text]')) element.textContent = copy[element.dataset.text];
+for (const element of document.querySelectorAll('[data-label]')) element.setAttribute('aria-label', copy[element.dataset.label]);
+
+let active = 0, index = 0, frame = 0, fromGame = false;
+let context, playback = 0;
+let voices = [];
+
+function stopSound() {
+  playback++;
+  for (const voice of voices) voice.stop();
+  voices = [];
 }
-function action(label,fn,secondary=false){let b=document.createElement('button');b.textContent=label;if(secondary)b.className='listen';b.onclick=fn;el('buttons').append(b)}
-function openWorld(id){location.hash='world-'+(id+1)}
-function renderRoute(){
- cancelAnimationFrame(frame);stopSound();let match=/^#world-(10|[1-9])$/.exec(location.hash);el('home').hidden=!!match;el('play').hidden=!match;
- if(!match){if(restoreFocus){document.querySelectorAll('.tile')[active].focus({preventScroll:true});document.querySelectorAll('.tile')[active].scrollIntoView({block:'center',behavior:'instant'});restoreFocus=false}return}
- active=Number(match[1])-1;index=0;restoreFocus=true;const [name,,premise,more]=worlds[active];
- el('name').textContent=name;el('premise').textContent=premise;el('more').textContent=more;el('play').style.setProperty('--sky',palettes[active][0]);window.scrollTo({top:0,behavior:'instant'});begin();
+
+async function sound(steps) {
+  stopSound();
+  const request = playback;
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) return;
+  context ||= new Audio();
+  if (context.state !== 'running') {
+    try { await context.resume(); } catch { return; }
+  }
+  if (request !== playback) return;
+  const startTime = context.currentTime + .04;
+  steps.forEach((step, i) => {
+    const start = startTime + i * .46;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = 'triangle';
+    oscillator.frequency.value = 440 * 2 ** ((pitch(step).midi - 69) / 12);
+    gain.gain.setValueAtTime(.0001, start);
+    gain.gain.exponentialRampToValueAtTime(.19, start + .02);
+    gain.gain.exponentialRampToValueAtTime(.0001, start + .4);
+    oscillator.connect(gain); gain.connect(context.destination);
+    oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
+    oscillator.start(start); oscillator.stop(start + .42);
+    voices.push(oscillator);
+  });
 }
-function begin(){phase='before';const r=rounds[index];drawWorld(el('scene'),active,0,r);el('feedback').textContent='';el('buttons').replaceChildren();
- el('question').textContent=r.low+' – '+r.high+' · '+r.first;
- action('Поднять «'+r.low+'»',()=>{phase='after';sound([r.midi+r.gap,r.midi+12]);const t=performance.now();
- function tick(now){const p=matchMedia('(prefers-reduced-motion: reduce)').matches?1:Math.min(1,(now-t)/550);drawWorld(el('scene'),active,p,r);if(p<1)frame=requestAnimationFrame(tick)}frame=requestAnimationFrame(tick);ask(r)});
- action('Послушать',()=>sound([r.midi,r.midi+r.gap]),true)
+
+function action(label, fn, secondary = false) {
+  const button = document.createElement('button');
+  button.textContent = label;
+  button.classList.toggle('listen', secondary);
+  button.onclick = fn;
+  el('buttons').append(button);
 }
-function ask(r){el('question').textContent='Теперь '+r.high+' – '+r.low+'. Какой это интервал?';el('buttons').replaceChildren();
- r.choices.forEach(c=>action(c,()=>{if(c!==r.answer){el('feedback').textContent=r.hint+' Попробуй ещё раз.';return}
- el('feedback').textContent='Верно! '+r.hint;el('buttons').replaceChildren();action(index===rounds.length-1?'Сыграть снова':'Следующая пара',()=>{cancelAnimationFrame(frame);stopSound();index=(index+1)%rounds.length;begin()});action('Послушать',()=>sound([r.midi+r.gap,r.midi+12]),true)}));action('Послушать',()=>sound([r.midi+r.gap,r.midi+12]),true)
+
+function explain(round) {
+  const steps = invertedSteps(round);
+  el('count').textContent = copy.hints[round.first].count;
+  el('quality').textContent = copy.hints[round.first].quality;
+  drawWalk(el('walk'), steps);
+  el('walk').setAttribute('aria-label', message('stepsAlt', {sequence: steps.map(noteName).join(', ')}));
+  el('stepSound').onclick = () => sound(steps);
+  el('lesson').hidden = false;
+  el('lesson').scrollIntoView({block:'nearest'});
 }
-worlds.forEach(([name,desc],i)=>{const b=document.createElement('button');b.className='tile';const c=document.createElement('canvas');c.width=600;c.height=340;c.setAttribute('aria-hidden','true');drawWorld(c,i,0);
- const title=document.createElement('h3');title.textContent=name;const p=document.createElement('p');p.textContent=desc;b.append(c,title,p);b.onclick=()=>openWorld(i);el('grid').append(b)});
-drawWorld(el('cover'),0,0);el('start').onclick=()=>openWorld(0);el('back').onclick=()=>{location.hash='catalog'};window.addEventListener('hashchange',renderRoute);renderRoute();
+
+function ask(round, names) {
+  el('scene').setAttribute('aria-label', message('staffAfter', names));
+  el('question').textContent = message('question', names);
+  el('buttons').replaceChildren();
+  const listen = () => sound([round.high, round.low + 7]);
+  for (const choice of round.choices) {
+    action(copy.intervals[choice], () => {
+      if (choice !== round.answer) {
+        el('feedback').textContent = copy.retry;
+        explain(round);
+        return;
+      }
+      el('feedback').textContent = message('success', {answer:copy.intervals[choice]});
+      el('buttons').replaceChildren();
+      action(index === rounds.length-1 ? copy.again : copy.next, () => {
+        index = (index + 1) % rounds.length;
+        begin();
+        el('scene').scrollIntoView({block:'nearest'});
+      });
+      action(copy.listen, listen, true);
+      action(copy.stepAction, () => explain(round), true);
+    });
+  }
+  action(copy.listen, listen, true);
+  action(copy.stepAction, () => explain(round), true);
+}
+
+function begin() {
+  cancelAnimationFrame(frame);
+  stopSound();
+  const round = rounds[index];
+  const names = {low:noteName(round.low), high:noteName(round.high)};
+  el('scene').setAttribute('aria-label', message('staffBefore', names));
+  drawWorld(el('scene'),active,round);
+  el('lesson').hidden = true;
+  el('feedback').textContent = '';
+  el('question').textContent = message('pair', {...names, interval:copy.intervals[round.first]});
+  el('buttons').replaceChildren();
+  action(message('raise', {note:names.low}), () => {
+    const start = performance.now();
+    function tick(now) {
+      const progress = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : Math.min(1,(now-start)/550);
+      drawWorld(el('scene'), active, round, progress);
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    }
+    tick(start);
+    sound([round.high, round.low + 7]);
+    ask(round, names);
+  });
+  action(copy.listen, () => sound([round.low, round.high]), true);
+}
+
+function renderRoute() {
+  cancelAnimationFrame(frame);
+  stopSound();
+  const match = /^#world-(10|[1-9])$/.exec(location.hash);
+  el('home').hidden = Boolean(match);
+  el('play').hidden = !match;
+  if (!match) {
+    if (fromGame) {
+      const tile = document.querySelectorAll('.tile')[active];
+      tile.focus({preventScroll:true});
+      tile.scrollIntoView({block:'center', behavior:'instant'});
+      fromGame = false;
+    }
+    return;
+  }
+  active = Number(match[1])-1;
+  index = 0;
+  fromGame = true;
+  const world = copy.worlds[active];
+  el('name').textContent = world.name;
+  el('premise').textContent = world.premise;
+  el('more').textContent = world.more;
+  el('play').style.setProperty('--sky', palettes[active][0]);
+  window.scrollTo({top:0, behavior:'instant'});
+  begin();
+}
+
+copy.worlds.forEach((world,i) => {
+  const button = document.createElement('button');
+  button.className = 'tile';
+  const canvas = document.createElement('canvas');
+  canvas.width = 600; canvas.height = 340;
+  canvas.setAttribute('aria-hidden','true');
+  drawWorld(canvas, i, rounds[0], null, true);
+  const title = document.createElement('h3');
+  title.textContent = world.name;
+  const description = document.createElement('p');
+  description.textContent = world.desc;
+  button.append(canvas,title,description);
+  button.onclick = () => { location.hash = 'world-' + (i+1); };
+  el('grid').append(button);
+});
+drawWorld(el('cover'), 0, rounds[0], null, true);
+el('start').onclick = () => { location.hash = 'world-1'; };
+el('back').onclick = () => { location.hash = 'catalog'; };
+window.addEventListener('hashchange',renderRoute);
+renderRoute();
